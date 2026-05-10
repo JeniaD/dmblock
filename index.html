@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Local demo: ethers UMD may require unsafe-eval; inline script/style need unsafe-inline. Prefer serving via http.server to avoid file:// quirks. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; connect-src 'self' http://127.0.0.1:* http://localhost:* https: ws: wss:; img-src 'self' data: blob:;" />
+  <title>Merezha</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --velvet-void: #0c1018;
+      --velvet-deep: #121a28;
+      --velvet-mid: #1a2638;
+      --velvet-panel: #222f45;
+      --velvet-edge: #2e3d56;
+      --oxamit: #4d6fa8;
+      --oxamit-soft: #6a88b8;
+      --oxamit-glow: rgba(90, 120, 175, 0.35);
+      --brass: #c9a962;
+      --brass-bright: #e4cf8a;
+      --brass-dim: #8f7a48;
+      --parchment: #e8e2d6;
+      --parchment-dim: #a69f92;
+      --success: #6eb89a;
+      --warn: #d4a84b;
+      --muted: #7a8494;
+      --radius: 10px;
+      --shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      --font: "Spectral", Georgia, "Times New Roman", serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--font);
+      font-weight: 400;
+      color: var(--parchment);
+      background: var(--velvet-void);
+      background-image:
+        radial-gradient(ellipse 120% 80% at 10% -20%, rgba(77, 111, 168, 0.22), transparent 55%),
+        radial-gradient(ellipse 90% 60% at 100% 0%, rgba(201, 169, 98, 0.08), transparent 50%),
+        radial-gradient(ellipse 70% 50% at 50% 100%, rgba(34, 47, 69, 0.9), var(--velvet-void));
+      line-height: 1.55;
+    }
+
+    /* subtle grain */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.04;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    header.masthead {
+      border-bottom: 1px solid rgba(201, 169, 98, 0.2);
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    @media (min-width: 768px) {
+      header.masthead {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+      }
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .brand h1 {
+      font-weight: 600;
+      font-size: clamp(2.1rem, 4vw, 2.85rem);
+      letter-spacing: 0.03em;
+      color: var(--parchment);
+      line-height: 1.12;
+    }
+
+    .brand h1 span.accent {
+      color: var(--brass-bright);
+      font-weight: 700;
+    }
+
+    .brand .motto {
+      margin: 0.5rem 0 0;
+      padding: 0;
+      border: none;
+      max-width: 42rem;
+    }
+
+    .brand .motto p {
+      font-size: 1.05rem;
+      font-style: italic;
+      font-weight: 500;
+      color: var(--parchment);
+      line-height: 1.45;
+    }
+
+    .brand .motto cite {
+      display: block;
+      margin-top: 0.35rem;
+      font-size: 0.9rem;
+      font-style: normal;
+      font-weight: 400;
+      color: var(--parchment-dim);
+      line-height: 1.4;
+    }
+
+    .brand .seal {
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--brass-dim);
+      margin-top: 0.15rem;
+    }
+
+    .wallet-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .network-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(77, 111, 168, 0.25);
+      border: 1px solid rgba(77, 111, 168, 0.45);
+      color: var(--oxamit-soft);
+    }
+
+    .network-pill.warn {
+      background: rgba(212, 168, 75, 0.15);
+      border-color: rgba(212, 168, 75, 0.45);
+      color: var(--warn);
+    }
+
+    button.btn {
+      font-family: var(--font);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+      border-radius: var(--radius);
+      padding: 0.65rem 1.25rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    button.btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: linear-gradient(165deg, var(--oxamit) 0%, #3d5a85 100%);
+      color: var(--parchment);
+      box-shadow: 0 4px 20px var(--oxamit-glow);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(165deg, #5a7eb8 0%, var(--oxamit) 100%);
+      box-shadow: 0 6px 28px var(--oxamit-glow);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--parchment);
+      border: 1px solid rgba(232, 226, 214, 0.18);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(201, 169, 98, 0.35);
+    }
+
+    .btn-brass {
+      background: linear-gradient(165deg, var(--brass) 0%, var(--brass-dim) 100%);
+      color: var(--velvet-deep);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-brass:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .layout {
+      display: grid;
+      gap: 2rem;
+    }
+
+    @media (min-width: 1024px) {
+      .layout {
+        grid-template-columns: 300px 1fr;
+        align-items: start;
+      }
+    }
+
+    aside.config {
+      background: linear-gradient(160deg, var(--velvet-mid) 0%, var(--velvet-panel) 100%);
+      border: 1px solid rgba(201, 169, 98, 0.12);
+      border-radius: 14px;
+      padding: 1.35rem;
+      box-shadow: var(--shadow);
+    }
+
+    aside.config h2 {
+      font-family: var(--font);
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--brass-bright);
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .field {
+      margin-bottom: 1rem;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--parchment-dim);
+      margin-bottom: 0.35rem;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      font-family: var(--font);
+      font-size: 0.95rem;
+      padding: 0.55rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--velvet-edge);
+      background: rgba(12, 16, 24, 0.55);
+      color: var(--parchment);
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--oxamit);
+      box-shadow: 0 0 0 2px var(--oxamit-glow);
+    }
+
+    .field .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+      line-height: 1.35;
+    }
+
+    main.content {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    section.panel {
+      background: linear-gradient(165deg, var(--velvet-mid) 0%, var(--velvet-deep) 100%);
+      border: 1px solid rgba(77, 111, 168, 0.18);
+      border-radius: 14px;
+      padding: 1.5rem 1.65rem;
+      box-shadow: var(--shadow);
+    }
+
+    section.panel > h2 {
+      font-family: var(--font);
+      font-size: 1.65rem;
+      font-weight: 600;
+      color: var(--parchment);
+      margin-bottom: 0.25rem;
+    }
+
+    section.panel > .sub {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 1.35rem;
+    }
+
+    .task-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .task-card {
+      background: rgba(18, 26, 40, 0.75);
+      border: 1px solid rgba(232, 226, 214, 0.08);
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem;
+      display: grid;
+      gap: 0.75rem;
+      transition: border-color 0.2s ease;
+    }
+
+    .task-card:hover {
+      border-color: rgba(77, 111, 168, 0.35);
+    }
+
+    .task-card header.row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+      justify-content: space-between;
+    }
+
+    .task-id {
+      font-family: var(--font);
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--brass-bright);
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+    }
+
+    .badge-open { background: rgba(110, 184, 154, 0.2); color: var(--success); border: 1px solid rgba(110, 184, 154, 0.4); }
+    .badge-submitted { background: rgba(212, 168, 75, 0.18); color: var(--warn); border: 1px solid rgba(212, 168, 75, 0.4); }
+    .badge-finalized { background: rgba(122, 132, 148, 0.2); color: var(--parchment-dim); border: 1px solid rgba(122, 132, 148, 0.35); }
+    .badge-refunded { background: rgba(122, 132, 148, 0.15); color: var(--muted); border: 1px solid rgba(122, 132, 148, 0.3); }
+    .badge-forfeited { background: rgba(180, 90, 90, 0.15); color: #c98a8a; border: 1px solid rgba(180, 90, 90, 0.35); }
+
+    .task-meta {
+      display: grid;
+      gap: 0.35rem;
+      font-size: 0.86rem;
+      color: var(--parchment-dim);
+    }
+
+    .task-meta strong { color: var(--parchment); font-weight: 600; }
+
+    .task-payload {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+      max-height: 4.5rem;
+      overflow: auto;
+      padding: 0.5rem;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 6px;
+    }
+
+    .compose-grid {
+      display: grid;
+      gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .compose-grid.cols-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .toast-host {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: 380px;
+    }
+
+    .toast {
+      background: var(--velvet-panel);
+      border: 1px solid rgba(201, 169, 98, 0.25);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      font-size: 0.86rem;
+      box-shadow: var(--shadow);
+      animation: slide 0.35s ease;
+    }
+
+    .toast.ok { border-left: 4px solid var(--success); }
+    .toast.err { border-left: 4px solid #c97070; }
+    .toast a { color: var(--brass-bright); }
+
+    @keyframes slide {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--muted);
+      font-style: italic;
+      font-size: 1.05rem;
+    }
+
+    .refresh-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+    }
+
+    footer.colophon {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.85rem;
+      font-weight: 400;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .field .hint code {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 0.88em;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .mono-sm {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 0.78rem;
+      word-break: break-all;
+    }
+
+    table.verifier-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    table.verifier-table th,
+    table.verifier-table td {
+      text-align: left;
+      padding: 0.45rem 0.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    table.verifier-table th {
+      color: var(--parchment-dim);
+      font-weight: 600;
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .gov-card {
+      background: rgba(18, 26, 40, 0.75);
+      border: 1px solid rgba(232, 226, 214, 0.08);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .gov-card header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+      align-items: baseline;
+    }
+
+    .gov-card .stakes {
+      font-size: 0.84rem;
+      color: var(--parchment-dim);
+    }
+
+    .gov-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    .gov-actions input[type="text"] {
+      width: 6rem;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+      padding: 0.35rem 0.45rem;
+      border-radius: 6px;
+      border: 1px solid var(--velvet-edge);
+      background: rgba(12, 16, 24, 0.55);
+      color: var(--parchment);
+    }
+
+    .inline-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+      line-height: 1.35;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <div class="brand">
+        <p class="seal">Decentralised compute marketplace · pluggable verifiers</p>
+        <h1><span class="accent">Merezha</span></h1>
+        <blockquote class="motto" cite="https://royalsociety.org/about/history/motto/">
+          <p>“Nullius in verba.”</p>
+          <cite>Motto of the Royal Society (1660), usually rendered as <i>take nobody’s word for it</i> — a fit for protocols that insist on checkable claims.</cite>
+        </blockquote>
+      </div>
+      <div class="wallet-bar">
+        <span id="networkPill" class="network-pill">Not connected</span>
+        <button type="button" class="btn btn-primary" id="connectBtn">Connect wallet</button>
+        <span id="accountLabel" style="font-size:0.82rem;color:var(--parchment-dim);max-width:14rem;overflow:hidden;text-overflow:ellipsis;"></span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="config">
+        <h2>Session parameters</h2>
+        <div class="field">
+          <label for="chainPreset">Network</label>
+          <select id="chainPreset">
+            <option value="11155111">Sepolia (11155111)</option>
+            <option value="31337">Anvil local (31337)</option>
+          </select>
+          <p class="hint">Ensure MetaMask matches this chain before transacting.</p>
+        </div>
+        <div class="field">
+          <label for="marketAddr">Marketplace contract</label>
+          <input id="marketAddr" type="text" spellcheck="false" placeholder="0x…" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="registryAddr">Verifier registry</label>
+          <input id="registryAddr" type="text" spellcheck="false" placeholder="0x…" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="govAddr">Verifier governance</label>
+          <input id="govAddr" type="text" spellcheck="false" placeholder="0x… (deploy log)" autocomplete="off" />
+          <p class="hint">
+            <strong>VerifierGovernance</strong> from the same deploy as the registry. Save, connect wallet, open
+            <a href="#governancePanel">Verifier governance ↓</a>: create proposal → vote → execute to register a new verifier name.
+          </p>
+        </div>
+        <div class="field">
+          <label for="batchPosterAddr">Marketplace batch poster</label>
+          <input id="batchPosterAddr" type="text" spellcheck="false" placeholder="0x… (optional; deploy log)" autocomplete="off" />
+          <p class="hint">Optional: for <strong>batch copies</strong> &gt; 1, set the batch poster from your deploy log. On-chain <code>poster</code> is that contract; use it for cancel/refund on batch-posted tasks.</p>
+        </div>
+        <div class="field">
+          <label for="fromBlock">Event scan from block</label>
+          <input id="fromBlock" type="number" min="0" value="0" />
+          <p class="hint">Public RPCs cap log scans (~50k blocks per request). On Sepolia use your <strong>deploy block</strong> or the explorer shows errors. Anvil can stay <code>0</code>.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="saveConfigBtn" style="width:100%">Save configuration</button>
+      </aside>
+
+      <main class="content">
+        <section class="panel">
+          <h2>Network explorer</h2>
+          <p class="sub">Tasks from <code>TaskPosted</code>, reconciled with <code>getTask</code>, plus worker submission and finalization when indexed.</p>
+          <div class="toolbar">
+            <button type="button" class="btn btn-ghost" id="refreshExplorerBtn">Refresh now</button>
+          </div>
+          <div id="taskFeed" class="task-grid"></div>
+          <p class="refresh-note" id="feedStatus"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Registered verifiers</h2>
+          <p class="sub">On-chain names from <code>VerifierRegistry.getAllNames()</code> and resolved addresses.</p>
+          <div id="verifierTableWrap"></div>
+          <p class="refresh-note" id="verifierStatus"></p>
+        </section>
+
+        <section class="panel" id="governancePanel">
+          <h2>Verifier governance</h2>
+          <p class="sub">
+            Add verifiers <strong>through the UI</strong>: create a proposal (name + verifier contract address + stake), vote while open, then execute after the period if YES stake &gt; NO stake. That calls <code>registry.register</code>. Stakes stay in the governance contract (prototype).
+          </p>
+          <form id="govCreateForm" class="compose-grid cols-2">
+            <div class="field">
+              <label for="govPropName">Verifier name</label>
+              <input id="govPropName" type="text" placeholder="e.g. myzk" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="govPropVerifier">Verifier contract</label>
+              <input id="govPropVerifier" type="text" spellcheck="false" placeholder="0x…" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="govPropStake">Proposal stake (ETH)</label>
+              <input id="govPropStake" type="text" inputmode="decimal" value="0.01" />
+              <p class="hint" id="govMinHint">Must be ≥ contract minimum (connect & save governance address).</p>
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;">
+              <button type="submit" class="btn btn-brass" id="govCreateBtn">Create proposal</button>
+            </div>
+          </form>
+          <div id="govProposals" class="task-grid" style="margin-top:1.25rem;"></div>
+          <p class="refresh-note" id="govStatus"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Compose task</h2>
+          <p class="sub">Publish a bounty through the on-chain registry. Deadlines use your local timezone and are stored as Unix timestamps.</p>
+          <form id="postForm" class="compose-grid">
+            <div class="field">
+              <label for="verifierMode">Verifier</label>
+              <select id="verifierMode">
+                <option value="registry">From registry (default)</option>
+                <option value="custom">Custom contract address</option>
+              </select>
+              <p class="hint">Registry names come from <code>getAllNames()</code>. Custom skips the registry and calls <code>postTask</code> with the address you supply (must implement <code>IVerifier</code>).</p>
+            </div>
+            <div class="field" id="registryPath">
+              <label for="verifierName">Registered name</label>
+              <select id="verifierName"></select>
+              <p class="hint">Typical deploy: <strong>hash</strong>, <strong>prefix</strong>. Connect wallet and save addresses, then reload names.</p>
+            </div>
+            <div id="customPath" class="compose-grid" hidden>
+              <div class="field">
+                <label for="customVerifierAddr">Verifier contract</label>
+                <input id="customVerifierAddr" type="text" spellcheck="false" placeholder="0x…" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="paramProfile">How to encode <code>verificationParams</code></label>
+                <select id="paramProfile">
+                  <option value="hash">Hash preimage → <code>bytes32</code></option>
+                  <option value="prefix">Byte prefix → <code>bytes</code></option>
+                  <option value="zkml">Public instances → <code>uint256[]</code></option>
+                </select>
+              </div>
+            </div>
+            <div class="field" id="hashFields">
+              <label for="hashInput">Plaintext preimage (UTF-8)</label>
+              <input id="hashInput" type="text" placeholder="e.g. hello world" />
+            </div>
+            <div class="field" id="prefixFields" hidden>
+              <label for="prefixHex">Required prefix (hex)</label>
+              <input id="prefixHex" type="text" placeholder="0x0000" />
+            </div>
+            <div class="field" id="zkmlFields" hidden>
+              <label for="zkmlInstances">Expected public instances (comma-separated integers)</label>
+              <input id="zkmlInstances" type="text" placeholder="1, 2, 3" />
+              <p class="hint">Demo encoding for <code>ZkMlVerifier</code> params; worker must match for proofs.</p>
+            </div>
+            <div class="field">
+              <label for="payloadJson">Payload JSON</label>
+              <textarea id="payloadJson" rows="3" placeholder='{"type":"hash","input":"hello","docs":"https://…"}'></textarea>
+              <p class="hint">Optional <code>docs</code> URL (shown as a safe link in the explorer). Custom verifier mode still requires the contract address above — add links here for humans only.</p>
+            </div>
+            <div class="compose-grid cols-2">
+              <div class="field">
+                <label for="rewardEth">Reward (ETH)</label>
+                <input id="rewardEth" type="text" inputmode="decimal" value="0.01" />
+              </div>
+              <div class="field">
+                <label for="batchCopies">Batch copies</label>
+                <input id="batchCopies" type="number" min="1" max="40" value="1" />
+                <p class="hint">1 = normal single tx. &gt;1 requires batch poster address; identical tasks in one <code>postBatch</code> (one signature).</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="verifierHint">Resolved verifier address</label>
+              <input id="verifierHint" type="text" readonly style="opacity:0.85" />
+            </div>
+            <div class="compose-grid cols-2">
+              <div class="field">
+                <label for="deadlineLocal">Submission deadline</label>
+                <input id="deadlineLocal" type="datetime-local" required />
+              </div>
+              <div class="field">
+                <label for="refundLocal">Refund window ends</label>
+                <input id="refundLocal" type="datetime-local" required />
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.65rem;align-items:center;margin-top:0.5rem;">
+              <button type="submit" class="btn btn-brass" id="postBtn">Post task on-chain</button>
+              <button type="button" class="btn btn-ghost" id="loadNamesBtn">Reload verifier names</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>Poster actions</h2>
+          <p class="sub">Cancel before the submission deadline, or refund after it (within the refund window) if the task remains open.</p>
+          <div class="compose-grid cols-2">
+            <div class="field">
+              <label for="actionTaskId">Task ID</label>
+              <input id="actionTaskId" type="number" min="0" step="1" />
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" id="cancelBtn">Cancel (before deadline)</button>
+              <button type="button" class="btn btn-ghost" id="refundBtn">Refund (open, in window)</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="colophon">
+      Merezha · coursework (DMBLOCK). Contracts and UI are prototypes; do not use for real funds.
+      · <a href="demo.html">Mandelbrot grid demo</a>
+    </footer>
+  </div>
+
+  <div class="toast-host" id="toasts" aria-live="polite"></div>
+
+  <script>
+(function () {
+  const MARKET_ABI = [
+    "function postTask(bytes payload, address verifier, bytes verificationParams, uint256 deadline, uint256 refundDeadline) payable returns (uint256)",
+    "function postTaskWithRegisteredVerifier(bytes payload, string verifierName, bytes verificationParams, uint256 deadline, uint256 refundDeadline) payable returns (uint256)",
+    "function getTask(uint256 taskId) view returns (tuple(address poster,address worker,address verifier,bytes payload,bytes verificationParams,bytes submittedResult,uint256 reward,uint256 deadline,uint256 refundDeadline,uint8 status))",
+    "function cancelOpen(uint256 taskId)",
+    "function refund(uint256 taskId)",
+    "function nextTaskId() view returns (uint256)",
+    "event TaskPosted(uint256 indexed taskId, address indexed poster, address indexed verifier, uint256 reward, uint256 deadline, uint256 refundDeadline, bytes payload)",
+    "event ResultSubmitted(uint256 indexed taskId, address indexed worker)",
+    "event TaskFinalized(uint256 indexed taskId, address indexed worker, bool success)",
+  ];
+
+  const BATCH_POSTER_ABI = [
+    "function postBatch((bool useRegistry, address verifier, string verifierName, bytes payload, bytes verificationParams, uint256 deadline, uint256 refundDeadline, uint256 reward)[] tasks) payable",
+    "function beneficiaryOf(uint256 taskId) view returns (address)",
+    "function userCancelOpen(uint256 taskId)",
+    "function userRefund(uint256 taskId)",
+  ];
+
+  const REGISTRY_ABI = [
+    "function getAllNames() view returns (string[])",
+    "function get(string name) view returns (address)",
+  ];
+
+  const GOV_ABI = [
+    "function registry() view returns (address)",
+    "function minProposalStake() view returns (uint256)",
+    "function votingPeriod() view returns (uint256)",
+    "function nextProposalId() view returns (uint256)",
+    "function proposals(uint256 proposalId) view returns (string name, address verifier, address proposer, uint256 yesStake, uint256 noStake, uint256 endTime, bool executed)",
+    "function createProposal(string name, address verifier) payable returns (uint256)",
+    "function vote(uint256 proposalId, bool support) payable",
+    "function execute(uint256 proposalId)",
+  ];
+
+  const STATUS = ["Open", "Submitted", "Finalized", "Refunded", "Forfeited"];
+
+  const els = {
+    connectBtn: document.getElementById("connectBtn"),
+    networkPill: document.getElementById("networkPill"),
+    accountLabel: document.getElementById("accountLabel"),
+    chainPreset: document.getElementById("chainPreset"),
+    marketAddr: document.getElementById("marketAddr"),
+    registryAddr: document.getElementById("registryAddr"),
+    fromBlock: document.getElementById("fromBlock"),
+    saveConfigBtn: document.getElementById("saveConfigBtn"),
+    taskFeed: document.getElementById("taskFeed"),
+    feedStatus: document.getElementById("feedStatus"),
+    postForm: document.getElementById("postForm"),
+    verifierMode: document.getElementById("verifierMode"),
+    registryPath: document.getElementById("registryPath"),
+    customPath: document.getElementById("customPath"),
+    customVerifierAddr: document.getElementById("customVerifierAddr"),
+    paramProfile: document.getElementById("paramProfile"),
+    verifierName: document.getElementById("verifierName"),
+    hashFields: document.getElementById("hashFields"),
+    prefixFields: document.getElementById("prefixFields"),
+    zkmlFields: document.getElementById("zkmlFields"),
+    hashInput: document.getElementById("hashInput"),
+    prefixHex: document.getElementById("prefixHex"),
+    zkmlInstances: document.getElementById("zkmlInstances"),
+    payloadJson: document.getElementById("payloadJson"),
+    rewardEth: document.getElementById("rewardEth"),
+    batchCopies: document.getElementById("batchCopies"),
+    batchPosterAddr: document.getElementById("batchPosterAddr"),
+    verifierHint: document.getElementById("verifierHint"),
+    deadlineLocal: document.getElementById("deadlineLocal"),
+    refundLocal: document.getElementById("refundLocal"),
+    postBtn: document.getElementById("postBtn"),
+    loadNamesBtn: document.getElementById("loadNamesBtn"),
+    actionTaskId: document.getElementById("actionTaskId"),
+    cancelBtn: document.getElementById("cancelBtn"),
+    refundBtn: document.getElementById("refundBtn"),
+    toasts: document.getElementById("toasts"),
+    govAddr: document.getElementById("govAddr"),
+    verifierTableWrap: document.getElementById("verifierTableWrap"),
+    verifierStatus: document.getElementById("verifierStatus"),
+    govProposals: document.getElementById("govProposals"),
+    govStatus: document.getElementById("govStatus"),
+    govMinHint: document.getElementById("govMinHint"),
+    govCreateForm: document.getElementById("govCreateForm"),
+    refreshExplorerBtn: document.getElementById("refreshExplorerBtn"),
+  };
+
+  const LS = {
+    market: "merezha_market",
+    registry: "merezha_registry",
+    governance: "merezha_governance",
+    batch: "merezha_batch",
+    batchCopies: "merezha_batch_copies",
+    fromBlock: "merezha_from_block",
+    chain: "merezha_chain",
+  };
+
+  let provider = null;
+  let signer = null;
+  let market = null;
+  let registry = null;
+  let refreshTimer = null;
+
+  function loadConfig() {
+    els.marketAddr.value = localStorage.getItem(LS.market) || "";
+    els.registryAddr.value = localStorage.getItem(LS.registry) || "";
+    els.govAddr.value = localStorage.getItem(LS.governance) || "";
+    els.batchPosterAddr.value = localStorage.getItem(LS.batch) || "";
+    els.batchCopies.value = localStorage.getItem(LS.batchCopies) || "1";
+    els.fromBlock.value = localStorage.getItem(LS.fromBlock) || "0";
+    els.chainPreset.value = localStorage.getItem(LS.chain) || "11155111";
+  }
+
+  function saveConfig() {
+    localStorage.setItem(LS.market, els.marketAddr.value.trim());
+    localStorage.setItem(LS.registry, els.registryAddr.value.trim());
+    localStorage.setItem(LS.governance, els.govAddr.value.trim());
+    localStorage.setItem(LS.batch, els.batchPosterAddr.value.trim());
+    localStorage.setItem(LS.batchCopies, els.batchCopies.value);
+    localStorage.setItem(LS.fromBlock, els.fromBlock.value);
+    localStorage.setItem(LS.chain, els.chainPreset.value);
+    toast("Configuration saved locally.", "ok");
+    bindContracts();
+    refreshExplorer();
+  }
+
+  function toast(msg, kind, txHash) {
+    const t = document.createElement("div");
+    t.className = "toast " + (kind === "err" ? "err" : "ok");
+    let html = msg;
+    if (txHash) {
+      const chainId = Number(els.chainPreset.value);
+      const url =
+        chainId === 11155111
+          ? "https://sepolia.etherscan.io/tx/" + txHash
+          : null;
+      html += url
+        ? ` <a href="${url}" target="_blank" rel="noopener">Etherscan ↗</a>`
+        : ` <span style="opacity:0.7">(${txHash.slice(0, 10)}…)</span>`;
+    }
+    t.innerHTML = html;
+    els.toasts.appendChild(t);
+    setTimeout(() => t.remove(), 7000);
+  }
+
+  function setDeadlineDefaults() {
+    const now = new Date();
+    const sub = new Date(now.getTime() + 86400000);
+    const ref = new Date(now.getTime() + 9 * 86400000);
+    els.deadlineLocal.value = toDatetimeLocal(sub);
+    els.refundLocal.value = toDatetimeLocal(ref);
+  }
+
+  function toDatetimeLocal(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return (
+      d.getFullYear() +
+      "-" +
+      pad(d.getMonth() + 1) +
+      "-" +
+      pad(d.getDate()) +
+      "T" +
+      pad(d.getHours()) +
+      ":" +
+      pad(d.getMinutes())
+    );
+  }
+
+  function fromDatetimeLocal(str) {
+    return Math.floor(new Date(str).getTime() / 1000);
+  }
+
+  function taskIdsFromReceipt(receipt, marketAddr) {
+    const m = marketAddr.toLowerCase();
+    const iface = new ethers.Interface(MARKET_ABI);
+    const ids = [];
+    for (const lg of receipt.logs) {
+      if (lg.address.toLowerCase() !== m) continue;
+      try {
+        const p = iface.parseLog(lg);
+        if (p && p.name === "TaskPosted") ids.push(p.args.taskId);
+      } catch (_) {}
+    }
+    return ids;
+  }
+
+  function bindContracts() {
+    const m = els.marketAddr.value.trim();
+    const r = els.registryAddr.value.trim();
+    market = null;
+    registry = null;
+    if (!m || !ethers.isAddress(m)) return;
+    if (!window.ethereum) return;
+    try {
+      const p = new ethers.BrowserProvider(window.ethereum);
+      provider = p;
+      market = new ethers.Contract(m, MARKET_ABI, p);
+      if (r && ethers.isAddress(r)) {
+        registry = new ethers.Contract(r, REGISTRY_ABI, p);
+      }
+    } catch (_) {
+      provider = null;
+    }
+  }
+
+  async function switchMetaMaskToPreset() {
+    if (!window.ethereum) return;
+    const expected = BigInt(els.chainPreset.value);
+    const hexChainId = "0x" + expected.toString(16);
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: hexChainId }],
+      });
+    } catch (e) {
+      const code = e && (e.code ?? e?.data?.originalError?.code);
+      if (code === 4902 && expected === 31337n) {
+        await window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [
+            {
+              chainId: hexChainId,
+              chainName: "Anvil Local",
+              nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+              rpcUrls: ["http://127.0.0.1:8545"],
+            },
+          ],
+        });
+      } else if (code !== 4001) {
+        console.warn("switchMetaMaskToPreset:", e);
+      }
+    }
+  }
+
+  async function connectWallet() {
+    if (!window.ethereum) {
+      toast("Install MetaMask (or another EIP-1193 wallet).", "err");
+      return;
+    }
+    provider = new ethers.BrowserProvider(window.ethereum);
+    const raw = await provider.send("eth_requestAccounts", []);
+    await switchMetaMaskToPreset();
+    provider = new ethers.BrowserProvider(window.ethereum);
+    signer = await provider.getSigner();
+    const net = await provider.getNetwork();
+    const expected = BigInt(els.chainPreset.value);
+    const pill = els.networkPill;
+    if (net.chainId !== expected) {
+      pill.textContent = "Wrong network · switch to " + els.chainPreset.selectedOptions[0].text;
+      pill.classList.add("warn");
+      toast("Switch MetaMask to the selected network preset.", "err");
+    } else {
+      pill.textContent = "Chain " + net.chainId.toString();
+      pill.classList.remove("warn");
+    }
+    els.accountLabel.textContent = raw[0];
+    els.connectBtn.textContent = "Connected";
+    bindContracts();
+    await refreshVerifierNames();
+    await refreshExplorer();
+  }
+
+  async function refreshExplorer() {
+    await loadTasks();
+    await loadVerifierDirectory();
+    await loadGovernancePanel();
+  }
+
+  function badgeClass(s) {
+    const x = ["badge-open", "badge-submitted", "badge-finalized", "badge-refunded", "badge-forfeited"];
+    return x[s] || "badge-finalized";
+  }
+
+  function safeDocsUrl(raw) {
+    const s = String(raw).trim();
+    if (!/^https?:\/\//i.test(s)) return null;
+    try {
+      const u = new URL(s);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+      return u.href;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Many RPCs reject eth_getLogs spanning &gt; ~50k blocks; MetaMask default Sepolia is strict. */
+  const RPC_LOG_CHUNK = 40000;
+
+  async function queryFilterChunked(contract, filter, fromBlockNum, toBlockNum) {
+    const lo = Math.max(0, Math.floor(fromBlockNum));
+    const hi = Math.max(lo, Math.floor(toBlockNum));
+    const out = [];
+    let start = lo;
+    while (start <= hi) {
+      const end = Math.min(start + RPC_LOG_CHUNK - 1, hi);
+      const chunk = await contract.queryFilter(filter, start, end);
+      out.push(...chunk);
+      start = end + 1;
+    }
+    return out;
+  }
+
+  async function refreshVerifierNames() {
+    bindContracts();
+    els.verifierName.innerHTML = "";
+    if (!registry) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "— set registry address —";
+      els.verifierName.appendChild(o);
+      return;
+    }
+    try {
+      const names = await registry.getAllNames();
+      if (!names.length) {
+        const o = document.createElement("option");
+        o.value = "";
+        o.textContent = "— no verifiers registered —";
+        els.verifierName.appendChild(o);
+        return;
+      }
+      for (const n of names) {
+        const o = document.createElement("option");
+        o.value = n;
+        o.textContent = n;
+        els.verifierName.appendChild(o);
+      }
+      updateVerifierFields();
+    } catch (e) {
+      toast("Could not load verifier names: " + (e.message || e), "err");
+    }
+  }
+
+  function getParamKind() {
+    if (els.verifierMode.value === "custom") return els.paramProfile.value;
+    return els.verifierName.value || "";
+  }
+
+  function onVerifierModeChange() {
+    const custom = els.verifierMode.value === "custom";
+    els.registryPath.hidden = custom;
+    els.customPath.hidden = !custom;
+    updateVerifierFields();
+  }
+
+  function updateVerifierFields() {
+    const kind = getParamKind();
+    els.hashFields.hidden = kind !== "hash";
+    els.prefixFields.hidden = kind !== "prefix";
+    els.zkmlFields.hidden = kind !== "zkml";
+
+    if (els.verifierMode.value === "custom") {
+      const a = els.customVerifierAddr.value.trim();
+      els.verifierHint.value = ethers.isAddress(a) ? a : "";
+      return;
+    }
+    const n = els.verifierName.value;
+    if (registry && n) {
+      registry
+        .get(n)
+        .then((addr) => {
+          els.verifierHint.value = addr;
+        })
+        .catch(() => {
+          els.verifierHint.value = "";
+        });
+    } else els.verifierHint.value = "";
+  }
+
+  function encodeParamsByKind(kind) {
+    const coder = ethers.AbiCoder.defaultAbiCoder();
+    if (kind === "hash") {
+      const raw = els.hashInput.value;
+      const h = ethers.keccak256(ethers.toUtf8Bytes(raw));
+      return coder.encode(["bytes32"], [h]);
+    }
+    if (kind === "prefix") {
+      let hex = els.prefixHex.value.trim();
+      if (!hex.startsWith("0x")) hex = "0x" + hex;
+      return coder.encode(["bytes"], [ethers.getBytes(hex)]);
+    }
+    if (kind === "zkml") {
+      const parts = els.zkmlInstances.value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const arr = parts.map((x) => BigInt(x));
+      return coder.encode(["uint256[]"], [arr]);
+    }
+    return "0x";
+  }
+
+  async function loadTasks() {
+    bindContracts();
+    if (!market) {
+      els.taskFeed.innerHTML =
+        '<div class="empty-state">' +
+        (!window.ethereum
+          ? "Install an EIP-1193 wallet (e.g. MetaMask) and open this page over HTTPS or localhost to load chain data."
+          : "Enter marketplace address, save configuration, then connect your wallet (or save and refresh to load read-only data).") +
+        "</div>";
+      els.feedStatus.textContent = "";
+      return;
+    }
+    els.feedStatus.textContent = "Loading…";
+    try {
+      const fromBlock = Math.max(0, parseInt(els.fromBlock.value, 10) || 0);
+      const latest = await provider.getBlockNumber();
+      const ev = await queryFilterChunked(
+        market,
+        market.filters.TaskPosted(),
+        fromBlock,
+        latest
+      );
+      const next = await market.nextTaskId();
+      const frag = document.createDocumentFragment();
+
+      if (ev.length === 0) {
+        els.taskFeed.innerHTML =
+          '<div class="empty-state">No tasks indexed yet — be the first to post a computation.</div>';
+      } else {
+        const z = ethers.ZeroAddress;
+        for (const log of [...ev].reverse()) {
+          const a = log.args;
+          const taskId = a.taskId;
+          const poster = a.poster;
+          const verifier = a.verifier;
+          const reward = a.reward;
+          const deadline = a.deadline;
+          const refundDeadline = a.refundDeadline;
+          const payload = a.payload;
+          let taskOnChain = null;
+          try {
+            taskOnChain = await market.getTask(taskId);
+          } catch (_) {}
+
+          let outcomeHtml = "";
+          try {
+            const finEv = await queryFilterChunked(
+              market,
+              market.filters.TaskFinalized(taskId),
+              fromBlock,
+              latest
+            );
+            if (finEv.length) {
+              const last = finEv[finEv.length - 1].args;
+              const ok = last.success;
+              outcomeHtml = `<div><strong>Outcome</strong> · ${
+                ok ? "Verified — reward paid to worker" : "Check failed — task re-opened for another worker"
+              }</div>`;
+            }
+          } catch (_) {}
+
+          const card = document.createElement("article");
+          card.className = "task-card";
+
+          let payloadText = "";
+          try {
+            payloadText = new TextDecoder().decode(ethers.getBytes(payload));
+          } catch {
+            payloadText = ethers.hexlify(payload).slice(0, 80) + "…";
+          }
+          let meta = {};
+          try {
+            meta = JSON.parse(payloadText);
+          } catch {
+            meta = {};
+          }
+
+          const st = taskOnChain ? Number(taskOnChain.status) : null;
+          const stLabel = st !== null ? STATUS[st] : "…";
+
+          let workerHtml = "";
+          if (taskOnChain && taskOnChain.worker && taskOnChain.worker !== z) {
+            workerHtml = `<div><strong>Worker</strong> · ${taskOnChain.worker}</div>`;
+          }
+
+          card.innerHTML = `
+            <header class="row">
+              <span class="task-id">Task #${taskId.toString()}</span>
+              <div class="badges">
+                <span class="badge ${badgeClass(st !== null ? st : 0)}">${stLabel}</span>
+              </div>
+            </header>
+            <div class="task-meta">
+              <div><strong>Reward</strong> · ${ethers.formatEther(reward)} ETH</div>
+              <div><strong>Poster</strong> · ${poster}</div>
+              <div><strong>Verifier</strong> · ${verifier}</div>
+              <div><strong>Submit by</strong> · ${new Date(Number(deadline) * 1000).toLocaleString()}</div>
+              <div><strong>Refund until</strong> · ${new Date(Number(refundDeadline) * 1000).toLocaleString()}</div>
+              ${workerHtml}
+              ${outcomeHtml}
+              ${(() => {
+                const u = meta.docs ? safeDocsUrl(meta.docs) : null;
+                return u
+                  ? `<div><strong>Docs</strong> · <a href="${u}" target="_blank" rel="noopener noreferrer">${escapeHtml(u)}</a></div>`
+                  : "";
+              })()}
+              ${meta.description ? `<div><strong>Description</strong> · ${escapeHtml(meta.description)}</div>` : ""}
+              ${meta.type ? `<div><strong>Type</strong> · ${escapeHtml(meta.type)}</div>` : ""}
+            </div>
+            <div class="task-payload">${escapeHtml(payloadText)}</div>
+          `;
+          frag.appendChild(card);
+        }
+        els.taskFeed.innerHTML = "";
+        els.taskFeed.appendChild(frag);
+      }
+      els.feedStatus.textContent =
+        "Last updated " +
+        new Date().toLocaleTimeString() +
+        " · " +
+        next.toString() +
+        " task slot(s) allocated.";
+    } catch (e) {
+      els.feedStatus.textContent = "Error: " + (e.message || e);
+      toast("Task feed failed: " + (e.message || e), "err");
+    }
+  }
+
+  async function loadVerifierDirectory() {
+    bindContracts();
+    if (!registry) {
+      els.verifierTableWrap.innerHTML =
+        '<div class="empty-state">Save the verifier registry address to list names.</div>';
+      els.verifierStatus.textContent = "";
+      return;
+    }
+    els.verifierStatus.textContent = "Loading…";
+    try {
+      const rAddr = els.registryAddr.value.trim();
+      if (provider && ethers.isAddress(rAddr)) {
+        const code = await provider.getCode(rAddr);
+        if (!code || code === "0x") {
+          els.verifierTableWrap.innerHTML =
+            '<div class="empty-state">Nothing at this address on the <strong>current MetaMask network</strong>. Use the <strong>VerifierRegistry</strong> address from your deploy log and match the chain (e.g. Anvil chain ID <strong>31337</strong>, RPC <code>http://127.0.0.1:8545</code>).</div>';
+          els.verifierStatus.textContent = "";
+          return;
+        }
+      }
+      const names = await registry.getAllNames();
+      if (!names.length) {
+        els.verifierTableWrap.innerHTML = '<div class="empty-state">No registered names.</div>';
+        els.verifierStatus.textContent = "";
+        return;
+      }
+      let rows =
+        '<table class="verifier-table"><thead><tr><th>Name</th><th>Contract</th></tr></thead><tbody>';
+      for (const n of names) {
+        const addr = await registry.get(n);
+        rows += `<tr><td><strong>${escapeHtml(n)}</strong></td><td class="mono-sm">${addr}</td></tr>`;
+      }
+      rows += "</tbody></table>";
+      els.verifierTableWrap.innerHTML = rows;
+      els.verifierStatus.textContent = "Updated " + new Date().toLocaleTimeString();
+    } catch (e) {
+      els.verifierStatus.textContent = "Error: " + (e.message || e);
+    }
+  }
+
+  async function loadGovernancePanel() {
+    const gAddr = els.govAddr.value.trim();
+    if (!gAddr || !ethers.isAddress(gAddr)) {
+      els.govProposals.innerHTML =
+        '<div class="empty-state">Optional: paste <strong>VerifierGovernance</strong> from deploy logs and save.</div>';
+      els.govMinHint.textContent =
+        "Minimum stake and voting period appear here once a valid governance address is saved.";
+      els.govStatus.textContent = "";
+      return;
+    }
+    if (!provider) {
+      els.govProposals.innerHTML =
+        '<div class="empty-state">Connect wallet to load governance state.</div>';
+      return;
+    }
+    els.govStatus.textContent = "Loading…";
+    try {
+      const code = await provider.getCode(gAddr);
+      if (!code || code === "0x") {
+        els.govProposals.innerHTML =
+          '<div class="empty-state">No contract at this address on the <strong>current chain</strong>. Use the governance address from the same deploy as marketplace/registry, and ensure the sidebar network preset matches MetaMask (e.g. Anvil 31337 vs Sepolia).</div>';
+        els.govMinHint.textContent =
+          "Fix chain + address: blank governance if you use an older deploy without VerifierGovernance.";
+        els.govStatus.textContent = "";
+        return;
+      }
+      const govRead = new ethers.Contract(gAddr, GOV_ABI, provider);
+      const nextId = await govRead.nextProposalId();
+      const minStake = await govRead.minProposalStake();
+      const period = await govRead.votingPeriod();
+      els.govMinHint.textContent = `Minimum proposal stake: ${ethers.formatEther(minStake)} ETH · voting period: ${period.toString()} seconds`;
+
+      const n = Number(nextId);
+      if (n === 0) {
+        els.govProposals.innerHTML = '<div class="empty-state">No proposals yet — create one below.</div>';
+        els.govStatus.textContent = "";
+        return;
+      }
+
+      const now = Math.floor(Date.now() / 1000);
+      let html = "";
+      for (let i = 0; i < n; i++) {
+        const p = await govRead.proposals(i);
+        const name = p.name;
+        const verifier = p.verifier;
+        const yesStake = p.yesStake;
+        const noStake = p.noStake;
+        const endTime = Number(p.endTime);
+        const executed = p.executed;
+        const open = !executed && now < endTime;
+        const canExec =
+          !executed && now >= endTime && yesStake > noStake;
+
+        html += `<div class="gov-card" data-proposal-id="${i}">
+          <header>
+            <span style="font-weight:600;color:var(--brass-bright);">Proposal #${i}</span>
+            <span class="stakes">${executed ? "Executed" : open ? "Voting open" : "Ended — execute if YES wins"}</span>
+          </header>
+          <div class="mono-sm">Name: ${escapeHtml(name)}</div>
+          <div class="mono-sm">Verifier: ${verifier}</div>
+          <div class="stakes">YES stake: ${ethers.formatEther(yesStake)} ETH · NO stake: ${ethers.formatEther(noStake)} ETH</div>
+          <div class="stakes">Voting ends: ${new Date(endTime * 1000).toLocaleString()}</div>
+          <div class="gov-actions">
+            <input type="text" data-gov-stake placeholder="ETH" value="0.01" aria-label="Vote stake ETH" />
+            <button type="button" class="btn btn-ghost" data-gov-act="yes" data-pid="${i}">Vote YES</button>
+            <button type="button" class="btn btn-ghost" data-gov-act="no" data-pid="${i}">Vote NO</button>
+            <button type="button" class="btn btn-primary" data-gov-act="exec" data-pid="${i}" ${canExec ? "" : "disabled"}>Execute</button>
+          </div>
+        </div>`;
+      }
+      els.govProposals.innerHTML = html;
+      els.govStatus.textContent = "";
+    } catch (e) {
+      els.govStatus.textContent = "Error: " + (e.message || e);
+      toast("Governance panel failed: " + (e.message || e), "err");
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  els.postForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!signer || !market) {
+      toast("Connect wallet and save valid contract addresses.", "err");
+      return;
+    }
+    const useCustom = els.verifierMode.value === "custom";
+    const name = els.verifierName.value;
+    if (!useCustom && !name) {
+      toast("Select a registered verifier name.", "err");
+      return;
+    }
+    const customAddr = els.customVerifierAddr.value.trim();
+    if (useCustom && !ethers.isAddress(customAddr)) {
+      toast("Enter a valid verifier contract address.", "err");
+      return;
+    }
+    const deadline = fromDatetimeLocal(els.deadlineLocal.value);
+    const refundDl = fromDatetimeLocal(els.refundLocal.value);
+    if (refundDl <= deadline) {
+      toast("Refund deadline must be after submission deadline.", "err");
+      return;
+    }
+    let payloadBytes;
+    try {
+      payloadBytes = ethers.toUtf8Bytes(els.payloadJson.value || "{}");
+    } catch {
+      toast("Invalid payload.", "err");
+      return;
+    }
+    const kind = getParamKind();
+    if (!kind) {
+      toast("Choose verifier name or parameter encoding profile.", "err");
+      return;
+    }
+    let vParams;
+    try {
+      vParams = encodeParamsByKind(kind);
+    } catch (err) {
+      toast("Bad verification params: " + (err.message || err), "err");
+      return;
+    }
+    const rewardWei = ethers.parseEther(els.rewardEth.value || "0");
+    let copies = parseInt(els.batchCopies.value, 10);
+    if (!Number.isFinite(copies) || copies < 1) copies = 1;
+    copies = Math.min(40, copies);
+    const batchAddr = els.batchPosterAddr.value.trim();
+    const m = market.connect(signer);
+    const marketAddr = els.marketAddr.value.trim();
+    if (copies > 1 && !ethers.isAddress(batchAddr)) {
+      toast("Batch copies > 1: save a valid MarketplaceBatchPoster address in the sidebar.", "err");
+      return;
+    }
+    try {
+      els.postBtn.disabled = true;
+      toast("Submitting transaction…", "ok");
+      let tx;
+      if (copies > 1) {
+        const vParamsBytes = ethers.getBytes(vParams);
+        const oneSpec = {
+          useRegistry: !useCustom,
+          verifier: useCustom ? customAddr : ethers.ZeroAddress,
+          verifierName: useCustom ? "" : name,
+          payload: payloadBytes,
+          verificationParams: vParamsBytes,
+          deadline: BigInt(deadline),
+          refundDeadline: BigInt(refundDl),
+          reward: rewardWei,
+        };
+        const specs = Array.from({ length: copies }, () => ({ ...oneSpec }));
+        const batch = new ethers.Contract(batchAddr, BATCH_POSTER_ABI, signer);
+        const totalVal = rewardWei * BigInt(copies);
+        tx = await batch.postBatch(specs, { value: totalVal });
+      } else {
+        tx = useCustom
+          ? await m.postTask(payloadBytes, customAddr, vParams, deadline, refundDl, { value: rewardWei })
+          : await m.postTaskWithRegisteredVerifier(
+              payloadBytes,
+              name,
+              vParams,
+              deadline,
+              refundDl,
+              { value: rewardWei }
+            );
+      }
+      toast("Pending…", "ok", tx.hash);
+      const receipt = await tx.wait();
+      if (copies > 1) {
+        const ids = taskIdsFromReceipt(receipt, marketAddr);
+        if (ids.length === copies) {
+          const lo = ids[0];
+          const hi = ids[ids.length - 1];
+          toast(
+            `Posted ${copies} tasks in one batch (IDs ${lo.toString()}–${hi.toString()}).`,
+            "ok",
+            tx.hash
+          );
+        } else {
+          toast(
+            `Batch confirmed (${copies} copies); expected ${copies} TaskPosted logs, got ${ids.length}. Check the tx.`,
+            "err",
+            tx.hash
+          );
+        }
+      } else {
+        toast("Task posted successfully.", "ok", tx.hash);
+      }
+      await loadTasks();
+    } catch (err) {
+      toast("Post failed: " + (err.reason || err.message || err), "err");
+    } finally {
+      els.postBtn.disabled = false;
+    }
+  });
+
+  async function cancelOrRefund(kind) {
+    if (!signer || !market) {
+      toast("Connect wallet first.", "err");
+      return;
+    }
+    const idStr = els.actionTaskId.value;
+    if (idStr === "" || Number(idStr) < 0) {
+      toast("Enter task ID.", "err");
+      return;
+    }
+    const idBn = BigInt(idStr);
+    const m = market.connect(signer);
+    const batchAddr = els.batchPosterAddr.value.trim();
+    let useBatch = false;
+    try {
+      const t = await market.getTask(idBn);
+      if (batchAddr && ethers.isAddress(batchAddr) && t.poster.toLowerCase() === batchAddr.toLowerCase()) {
+        useBatch = true;
+      }
+    } catch (err) {
+      toast("Could not load task: " + (err.reason || err.message || err), "err");
+      return;
+    }
+    try {
+      let tx;
+      if (useBatch) {
+        const batch = new ethers.Contract(batchAddr, BATCH_POSTER_ABI, signer);
+        tx = kind === "cancel" ? await batch.userCancelOpen(idBn) : await batch.userRefund(idBn);
+      } else {
+        tx = kind === "cancel" ? await m.cancelOpen(idBn) : await m.refund(idBn);
+      }
+      toast("Pending…", "ok", tx.hash);
+      await tx.wait();
+      toast("Confirmed.", "ok", tx.hash);
+      await loadTasks();
+    } catch (err) {
+      toast("Transaction failed: " + (err.reason || err.message || err), "err");
+    }
+  }
+
+  els.cancelBtn.addEventListener("click", () => cancelOrRefund("cancel"));
+  els.refundBtn.addEventListener("click", () => cancelOrRefund("refund"));
+
+  els.refreshExplorerBtn.addEventListener("click", () => void refreshExplorer());
+
+  els.govCreateForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const govAddrEl = document.getElementById("govAddr");
+    const nameEl = document.getElementById("govPropName");
+    const verEl = document.getElementById("govPropVerifier");
+    const stakeEl = document.getElementById("govPropStake");
+    const createBtn = document.getElementById("govCreateBtn");
+    if (!govAddrEl || !nameEl || !verEl || !stakeEl) {
+      toast("Governance inputs missing from the page. Hard-refresh (⌘⇧R / Ctrl+Shift+R).", "err");
+      return;
+    }
+    const gAddr = govAddrEl.value.trim();
+    const name = nameEl.value.trim();
+    const ver = verEl.value.trim();
+    const stake = stakeEl.value.trim() || "0";
+    if (!signer) {
+      toast("Connect wallet first.", "err");
+      return;
+    }
+    if (!ethers.isAddress(gAddr)) {
+      toast("Save a valid governance address in the sidebar.", "err");
+      return;
+    }
+    if (!name) {
+      toast("Enter verifier name.", "err");
+      return;
+    }
+    if (!ethers.isAddress(ver)) {
+      toast("Enter verifier contract address.", "err");
+      return;
+    }
+    try {
+      if (createBtn) createBtn.disabled = true;
+      const gov = new ethers.Contract(gAddr, GOV_ABI, signer);
+      const tx = await gov.createProposal(name, ver, { value: ethers.parseEther(stake) });
+      toast("Pending…", "ok", tx.hash);
+      await tx.wait();
+      toast("Proposal created.", "ok", tx.hash);
+      nameEl.value = "";
+      verEl.value = "";
+      await refreshExplorer();
+    } catch (err) {
+      toast("Create proposal failed: " + (err.reason || err.message || err), "err");
+    } finally {
+      if (createBtn) createBtn.disabled = false;
+    }
+  });
+
+  els.govProposals.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-gov-act]");
+    if (!btn) return;
+    const act = btn.getAttribute("data-gov-act");
+    const pidStr = btn.getAttribute("data-pid");
+    if (!pidStr) return;
+    const pid = BigInt(pidStr);
+    const gAddr = els.govAddr.value.trim();
+    if (!signer) {
+      toast("Connect wallet first.", "err");
+      return;
+    }
+    if (!ethers.isAddress(gAddr)) {
+      toast("Save governance address.", "err");
+      return;
+    }
+    const gov = new ethers.Contract(gAddr, GOV_ABI, signer);
+    try {
+      if (act === "exec") {
+        const tx = await gov.execute(pid);
+        toast("Pending…", "ok", tx.hash);
+        await tx.wait();
+        toast("Verifier registered.", "ok", tx.hash);
+        await refreshExplorer();
+        await refreshVerifierNames();
+        return;
+      }
+      if (act !== "yes" && act !== "no") return;
+      const card = btn.closest(".gov-card");
+      const stakeInp = card ? card.querySelector("[data-gov-stake]") : null;
+      const stakeEth = stakeInp && stakeInp.value ? stakeInp.value : "0";
+      const tx = await gov.vote(pid, act === "yes", { value: ethers.parseEther(stakeEth) });
+      toast("Pending…", "ok", tx.hash);
+      await tx.wait();
+      toast("Vote recorded.", "ok", tx.hash);
+      await refreshExplorer();
+    } catch (err) {
+      toast("Governance tx failed: " + (err.reason || err.message || err), "err");
+    }
+  });
+
+  els.verifierMode.addEventListener("change", onVerifierModeChange);
+  els.paramProfile.addEventListener("change", updateVerifierFields);
+  els.customVerifierAddr.addEventListener("input", updateVerifierFields);
+  els.verifierName.addEventListener("change", updateVerifierFields);
+  els.loadNamesBtn.addEventListener("click", refreshVerifierNames);
+  els.saveConfigBtn.addEventListener("click", saveConfig);
+  els.connectBtn.addEventListener("click", connectWallet);
+
+  loadConfig();
+  setDeadlineDefaults();
+  bindContracts();
+  onVerifierModeChange();
+
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => void refreshExplorer(), 15000);
+  void refreshExplorer();
+})();
+  </script>
+</body>
+</html>
